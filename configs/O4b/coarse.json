@@ -1,0 +1,23 @@
+{
+  "config": {
+    "minf": 71,
+    "maxf": 169,
+    "TFFT": 0.5,
+    "dur": 314,
+    "Mcmin": 0.069312939695989,
+    "Mcmax": 0.1,
+    "run": "O4b",
+    "fap": 0.001
+  },
+  "sfdb_dirs": {
+    "H": "data/sfdb/O4b/H",
+    "L": "data/sfdb/O4b/L"
+  },
+  "science_dir": "data/segments",
+  "output": "results/O4b",
+  "starts": "many",
+  "search_batches": 1,
+  "save_pm_hm_flag": true,
+  "CR_thr": 5,
+  "Nsours_per_batch": 25
+}

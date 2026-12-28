@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=64", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "binarygfh"
+version = "0.1.0"
+description = "BinaryGFH-v2 production pipeline for long-duration compact-binary gravitational-wave searches"
+readme = "README.md"
+requires-python = ">=3.9"
+authors = [{name = "Andrew L. Miller"}]
+dependencies = [
+    "numpy",
+    "scipy",
+    "pyhough>=0.2.0",
+    "gwosc-cw>=0.0.3",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=7"]
+
+[project.scripts]
+binarygfh = "binarygfh.__main__:main"
+binarygfh-cnaf = "binarygfh.cnaf_jobs:main"
+binarygfh-pilot = "binarygfh.cnaf_pilot:main"
+binarygfh-sfdb-index = "binarygfh.sfdb_index:main"
+binarygfh-compare = "binarygfh.compare_production:main"
+binarygfh-validate-pn = "binarygfh.validate_pn:main"
+binarygfh-validate-production = "binarygfh.validate_production:main"
+binarygfh-volume = "binarygfh.analyze_pbh_injection_V_fu:main"
+binarygfh-provenance = "binarygfh.provenance:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
