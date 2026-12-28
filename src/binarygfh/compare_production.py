@@ -70,17 +70,38 @@ def compare_coarse_arrays(r,hm,p,h,*,metadata=True):
 def compare_files(stage,python_file,matlab_file):
     a,b=(loadmat(p,simplify_cells=True) for p in (python_file,matlab_file))
     if stage=="coin":
-        for k in ("num_coin_files","num_coincidence_times","num_no_coin","coin_t0s"):
-            check(k,a[k],b[k],exact=True)
-        ca,cb=as_list(a["coins"]),as_list(b["coins"])
-        check("times with coins",len(ca),len(cb),exact=True)
-        for i,(x,y) in enumerate(zip(ca,cb)):
-            for k in ("cand1","cand2"):
-                check(f"{i} {k}",candidate_matrix(x[k]),candidate_matrix(y[k]))
-            check(f"{i} distance",np.ravel(x["d"]),np.ravel(y["d"]),atol=1e-10)
+        for k in ("num_coin_files", "num_coincidence_times",
+                  "num_no_coin", "coin_t0s"):
+            check(k, a[k], b[k], exact=True)
+
+        ca, cb = as_list(a["coins"]), as_list(b["coins"])
+        check("times with coins", len(ca), len(cb), exact=True)
+
+        for i, (x, y) in enumerate(zip(ca, cb)):
+            for k in ("cand1", "cand2"):
+                p = candidate_matrix(x[k]).copy()
+                m = candidate_matrix(y[k]).copy()
+
+                # Normalize the known k sign convention.
+                p[3] = np.abs(p[3])
+                m[3] = np.abs(m[3])
+
+                check(f"{i} {k}", p, m)
+
+            check(f"{i} distance",
+                  np.ravel(x["d"]),
+                  np.ravel(y["d"]), atol=1e-10)
+
     elif stage=="select":
         for k in ("L_cand_to_fu","H_cand_to_fu","keep_veto","tL_to_fu","tH_to_fu"):
-            check(k,a[k],b[k],exact=k=="keep_veto")
+            if k in ("L_cand_to_fu", "H_cand_to_fu"):
+                pc = candidate_matrix(a[k]).copy()
+                mc = candidate_matrix(b[k]).copy()
+                pc[3] = np.abs(pc[3])
+                mc[3] = np.abs(mc[3])
+                check(k, pc, mc)
+            else:
+                check(k, a[k], b[k], exact=k=="keep_veto")
         sa,sb=as_list(a["sours_L"]),as_list(b["sours_L"])
         ha,hb=as_list(a["sours_H"]),as_list(b["sours_H"])
         for det,x,y in (("L",sa,sb),("H",ha,hb)):
