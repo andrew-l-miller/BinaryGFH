@@ -24,8 +24,8 @@ jobs:
       - name: Install validated GWOSC-CW and PyHough
         run: |
           python -m pip install \
-            "gwosc-cw @ git+https://github.com/andrew-l-miller/gwosc.git@bcbf168eaa21c60cf381dafa1ad1ac3dafc0d1cf" \
-            "pyhough @ git+https://github.com/andrew-l-miller/pyhough.git@8ce0a88617e6beff3840021f1f980c91f827351f"
+            "gwosc-cw==0.0.3" \
+            "pyhough==0.2.1"
 
       - name: Install BinaryGFH
         run: python -m pip install ".[test]"

@@ -26,7 +26,7 @@ python -m pytest -q
 binarygfh --help
 ```
 
-The dependency minimums are PyHough 0.2.0 and GWOSC-CW 0.0.3 (the versions
+The dependency minimums are PyHough 0.2.1 and GWOSC-CW 0.0.3 (the versions
 on GitHub at migration). For science runs use the exact tested releases/commits,
 not unreviewed upgrades. Install editable dependency checkouts first if needed.
 
