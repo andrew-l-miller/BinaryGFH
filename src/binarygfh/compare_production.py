@@ -41,13 +41,17 @@ def compare_coarse_arrays(r,hm,p,h,*,metadata=True):
         check("reference fraction",hm["hm_job"]["ref_perc_time"],h["hm_job"]["ref_perc_time"],exact=True)
         for key in ("gridx","gridk","dx"):
             check("Hough grid "+key,hm["hm_job"][key],h["hm_job"][key])
-    for k in ("freqs","index","is_science"):
+    # Fractional FFT bins can differ at machine precision between MATLAB and Python.
+    check("freqs", r["basic_info"]["freqs"], p["basic_info"]["freqs"],
+          atol=1e-12, rtol=0)
+    for k in ("index","is_science"):
         check(k,r["basic_info"][k],p["basic_info"][k],exact=True)
     t0=p["basic_info"]["tim"][0]
     check("SFT epochs seconds",(r["basic_info"]["tim"]-t0)*86400,
           (p["basic_info"]["tim"]-t0)*86400,rtol=0,atol=2e-6)
     check("ASD",r["basic_info"]["allsps"],p["basic_info"]["allsps"])
-    for i in (1,3): check(f"peak row {i}",r["pout"][i],p["pout"][i],exact=True)
+    check("peak row 1", r["pout"][1], p["pout"][1], atol=1e-12, rtol=0)
+    check("peak row 3", r["pout"][3], p["pout"][3], exact=True)
     check("peak time seconds",(r["pout"][0]-t0)*86400,(p["pout"][0]-t0)*86400,rtol=0,atol=2e-6)
     check("peak power",r["pout"][2],p["pout"][2],atol=1e-9)
     check("peak ASD",r["pout"][4],p["pout"][4])
