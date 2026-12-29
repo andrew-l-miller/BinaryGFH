@@ -71,7 +71,8 @@ def run_stage(a,s,p):
         pbh_search_follow_up_v2(source,out/"fu" if not a.no_save else None,store,
                          batch_ind=a.batch,Nsours_per_batch=s.get("Nsours_per_batch",25),
                          tfft_up_factor=s.get("tfft_up_factor",2.),
-                         uncert_flag=s.get("uncert_flag",True) and not a.no_uncertainty)
+                         uncert_flag=s.get("uncert_flag",True) and not a.no_uncertainty,
+                         science_weights=s.get("followup_science_weights",True))
     elif a.stage=="inject":
         from .injection_campaign import run_injection_campaign
         run_injection_campaign(cfg,s,store,out,mc=a.mc,Ninj=a.ninj,

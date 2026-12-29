@@ -16,7 +16,7 @@ def followup_loader(store,truth=None):
 
 
 def pbh_search_follow_up_v2(sour_dir_fname,outdir,store,*,tfft_up_factor=2,
-                           uncert_flag=True,batch_ind=1,Nsours_per_batch=25):
+                           uncert_flag=True,batch_ind=1,Nsours_per_batch=25,science_weights=True):
     tic=perf_counter()
     r=loadmat(sour_dir_fname,simplify_cells=True)
     l,h=map(as_list,(r["sours_L"],r["sours_H"]))
@@ -32,6 +32,7 @@ def pbh_search_follow_up_v2(sour_dir_fname,outdir,store,*,tfft_up_factor=2,
     field("Sources in this batch",f"{start+1} - {stop}" if stop>start else "None")
     field("FFT duration factor",f"{tfft_up_factor:g}")
     field("Uncertainty grid","Enabled" if uncert_flag else "Disabled")
+    field("Science-weighted FU counts","Enabled" if science_weights else "Legacy unweighted")
     if stop<=start: field("Outcome","Nothing to follow up")
     n=9 if uncert_flag else 1
     allvetos=np.ones((max(0,stop-start),n),bool)
@@ -54,7 +55,7 @@ def pbh_search_follow_up_v2(sour_dir_fname,outdir,store,*,tfft_up_factor=2,
                     cfg=fu.followup_config(s,tfft_up_factor)
                     p,b=followup_loader(store)(det,s,cfg)
                     log(f"    Computing {det}1 follow-up Hough map...")
-                    maps.append(fu.followup_map(p,b,s,cfg))
+                    maps.append(fu.followup_map(p,b,s,cfg,science_weights=science_weights))
                     followup_map_summary(det,maps[-1])
             except fu.HeterodyneWindowError as exc:
                 field("Trial outcome",f"VETO - rejected heterodyne window: {exc}",indent=4)
@@ -72,12 +73,14 @@ def pbh_search_follow_up_v2(sour_dir_fname,outdir,store,*,tfft_up_factor=2,
                 path=Path(outdir)/f"FU_survivor_source_{k+1:05d}_fu_{j+1:02d}.mat"
                 save_mat(path,
                      dict(ss=k+1,ib=i+1,fu=j+1,batch_ind=batch_ind,Lsour=ls,Hsour=hs,
-                          peaksL=maps[0]["peaks"],peaksH=maps[1]["peaks"],**result))
+                          peaksL=maps[0]["peaks"],peaksH=maps[1]["peaks"],
+                           followup_science_weights=bool(science_weights),**result))
                 field("Saved survivor",path.name,indent=4)
     out=dict(allvetos=allvetos,no_coins=no_coins,CR_thr_per_sour=thresholds,
              sources_surviving=np.any(~allvetos,axis=1),source_inds=np.arange(start+1,stop+1),
              first_ind=start+1,last_ind=stop,Nsours_tot=len(l),batch_ind=batch_ind,
-             Nsours_per_batch=Nsours_per_batch,tfft_up_factor=tfft_up_factor,uncert_flag=uncert_flag)
+             Nsours_per_batch=Nsours_per_batch,tfft_up_factor=tfft_up_factor,uncert_flag=uncert_flag,
+              followup_science_weights=bool(science_weights))
     section("Follow-up summary")
     field("Sources processed",len(out["source_inds"]))
     field("Sources with survivors",out["sources_surviving"].sum())

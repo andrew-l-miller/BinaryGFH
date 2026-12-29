@@ -62,7 +62,8 @@ def main():
         m = only(base / "matlab_fu", "FU_SUMMARY_*.mat")
         out = output / "python_fu"
         pbh_search_follow_up_v2(source, out, store, tfft_up_factor=2,
-                               uncert_flag=True, batch_ind=1, Nsours_per_batch=1)
+                               uncert_flag=True, batch_ind=1, Nsours_per_batch=1,
+                               science_weights=settings.get("followup_science_weights",False))
         compare_files("followup", only(out, "FU_SUMMARY_*.mat"), m)
         py_survivors = {f.name: f for f in out.glob("FU_survivor_*.mat")}
         mat_survivors = {f.name: f for f in m.parent.glob("FU_survivor_*.mat")}
@@ -81,7 +82,8 @@ def main():
         r = loadmat(m, simplify_cells=True)
         out = output / "python_inj" / "injection_result.mat"
         pbh_inject_v3_V_calc_fu(cfg, m, store, dmin=r["dmin"], dmax=r["dmax"],
-                               output=out, CR_thr=5., coin_dist=3., uncert_flag=True)
+                               output=out, CR_thr=5., coin_dist=3., uncert_flag=True,
+                               science_weights=settings.get("followup_science_weights",False))
         compare_files("inject", out, m)
         a = loadmat(out, simplify_cells=True)
         for key in ("d_all", "h0_all", "t00_all", "pdet_fu", "Verr_fu"):

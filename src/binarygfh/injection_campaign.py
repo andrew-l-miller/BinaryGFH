@@ -136,4 +136,5 @@ def run_injection_campaign(cfg,s,store,out,*,dmax=None,Ninj=None,PN_order=None,q
     return runner(cfg,r,store,dmin=dmin,dmax=dmax,output=None,
         output_root=Path(out)/"inj" if save_output else None,batch_ind=batch_ind,
         sampling_domain=domain,
-        CR_thr=CR_thr,coin_dist=coin_dist,uncert_flag=uncert_flag,PN_order=PN_order,q=q)
+        CR_thr=CR_thr,coin_dist=coin_dist,uncert_flag=uncert_flag,PN_order=PN_order,q=q,
+         science_weights=s.get("followup_science_weights",True))

@@ -236,7 +236,8 @@ def prepare(args):
                output=site["output"],where_am_i="cnaf",starts=pilot_starts or "many",search_batches=args.coarse_batches,
                icwhite=0,save_pm_hm_flag=args.save_pm_hm,CR_thr=args.cr_thr,coin_dist=args.coin_dist,
                source_file=str(source),Nsours_per_batch=args.sources_per_batch,
-               uncert_flag=site["uncert_flag"],tfft_up_factor=args.tfft_up_factor)
+               uncert_flag=site["uncert_flag"],tfft_up_factor=args.tfft_up_factor,
+               followup_science_weights=True)
         s.update(storage=site["storage"],storage_root=site["storage_root"],storage_url=site["storage_url"],
                  cache_files=site["cache_files"])
         if indices:

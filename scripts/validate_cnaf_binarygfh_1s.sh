@@ -138,7 +138,10 @@ settings={"config":dict(minf=cfg.minf,maxf=cfg.maxf,TFFT=cfg.TFFT,dur=cfg.dur,
                         ref_perc_time=.5,science_fraction=1.),
     "sfdb_dirs":{d:str(out/d) for d in ("H","L")},"science_dir":e["SCI"],
     "output":str(out/"python"),"starts":starts,"search_batches":1,
-    "save_pm_hm_flag":True,"CR_thr":5,"icwhite":0,"storage":"filesystem"}
+    "save_pm_hm_flag":True,"CR_thr":5,"icwhite":0,"storage":"filesystem",
+    "followup_science_weights":e.get("FU_SCIENCE_WEIGHTS","0")=="1"}
+# Default to historical MATLAB references. Set FU_SCIENCE_WEIGHTS=1 only
+# with independently recompiled science-weighted MATLAB executables.
 def rev(repo):
     return subprocess.check_output(["git","-C",repo,"rev-parse","HEAD"],text=True).strip()
 def diff(repo):

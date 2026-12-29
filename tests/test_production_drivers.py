@@ -2,6 +2,7 @@
 import tempfile
 from pathlib import Path
 import numpy as np
+import pytest
 from scipy.io import loadmat
 from pyhough import physics,time_conversions as tc
 from binarygfh import SearchConfig,pbh_search_do_coincidences_v2,pbh_search_get_sig_coin_cands_v2
@@ -55,7 +56,8 @@ def test_science_and_matching():
     assert found and i==0 and d[0]==0
 
 
-def test_followup_batch_and_injection_scheduler():
+@pytest.mark.parametrize("science_weights", [None, False])
+def test_followup_batch_and_injection_scheduler(science_weights):
     """Control the lower-level result here; the physics is tested separately."""
     from unittest.mock import patch
     import importlib
@@ -63,6 +65,8 @@ def test_followup_batch_and_injection_scheduler():
     from binarygfh.data import structs
     follow=importlib.import_module("binarygfh.pbh_search_follow_up_v2")
     inject=importlib.import_module("binarygfh.pbh_inject_v3_V_calc_fu")
+    mode={} if science_weights is None else dict(science_weights=science_weights)
+    expected=True if science_weights is None else science_weights
     c=candidate()
     l=fu.source_from_candidate(c,T0,[71,169],"L")
     h=fu.source_from_candidate(c,T0,[71,169],"H")
@@ -73,10 +77,13 @@ def test_followup_batch_and_injection_scheduler():
         result=dict(veto=False,no_coin=False,threshold=5.,coin=dict(cand1=[],cand2=[],d=[]),
                     Lcand=np.zeros(11),Hcand=np.zeros(11),nc_L_new=10.,nc_H_new=10.)
         with patch.object(follow,"followup_loader",return_value=lambda *a:(np.empty((5,0)),{})), \
-             patch.object(fu,"followup_map",return_value=dict(peaks=np.empty((5,0)))), \
+             patch.object(fu,"followup_map",return_value=dict(peaks=np.empty((5,0)))) as maps, \
              patch.object(fu,"evaluate_trial",return_value=result):
             out=follow.pbh_search_follow_up_v2(path,root/"fu",None,uncert_flag=False,
-                                                batch_ind=2,Nsours_per_batch=1)
+                                                batch_ind=2,Nsours_per_batch=1,**mode)
+        assert maps.call_count==2
+        assert all(call.kwargs["science_weights"] is expected for call in maps.call_args_list)
+        assert out["followup_science_weights"] is expected
         np.testing.assert_array_equal(out["source_inds"],[2])
         assert out["sources_surviving"].all()
         assert (root/"fu"/"FU_survivor_source_00002_fu_01.mat").exists()
@@ -88,9 +95,17 @@ def test_followup_batch_and_injection_scheduler():
         with patch.object(inject,"pbh_search_pm_gfh_v3",return_value=coarse), \
              patch.object(inject,"followup_loader",return_value=lambda *a:(np.empty((5,0)),{})), \
              patch.object(fu,"followup_config",return_value={}), \
-             patch.object(fu,"followup_map",return_value={}), \
+             patch.object(fu,"followup_map",return_value={}) as maps, \
              patch.object(fu,"evaluate_injection_trial",return_value=dict(veto=False)):
-            out=inject.pbh_inject_v3_V_calc_fu(CFG,cat,None,dmin=1,dmax=2,uncert_flag=False)
+            out=inject.pbh_inject_v3_V_calc_fu(CFG,cat,None,dmin=1,dmax=2,uncert_flag=False,**mode)
+        assert maps.call_count==2
+        assert all(call.kwargs["science_weights"] is expected for call in maps.call_args_list)
+        assert out["followup_science_weights"] is expected
+        import json
+        from binarygfh.injection_metadata import campaign_id
+        meta=json.loads(out["campaign_metadata_json"])
+        assert meta["followup_science_weights"] is expected
+        assert campaign_id(dict(meta,followup_science_weights=not expected))!=out["campaign_id"]
         assert out["num_found"]==out["num_valid"]==1 and out["passed_fu"][0]
         np.testing.assert_allclose(out["V"],4*np.pi/3*7)
         assert out["eta_fu"]==1.

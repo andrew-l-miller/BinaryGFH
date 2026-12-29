@@ -20,7 +20,7 @@ from .pbh_search_follow_up_v2 import followup_loader
 
 
 def pbh_inject_v3_V_calc_fu(config,catalogue,store,*,dmin,dmax,output=None,
-                           CR_thr=5.,coin_dist=3.,uncert_flag=True,PN_order=None,q=None,output_root=None,batch_ind=1,sampling_domain="catalogue"):
+                           CR_thr=5.,coin_dist=3.,uncert_flag=True,PN_order=None,q=None,output_root=None,batch_ind=1,sampling_domain="catalogue",science_weights=True):
     tic=perf_counter()
     r=loadmat(catalogue,simplify_cells=True) if not isinstance(catalogue,dict) else catalogue
     sources=as_list(r["source_all"])
@@ -44,7 +44,8 @@ def pbh_inject_v3_V_calc_fu(config,catalogue,store,*,dmin,dmax,output=None,
         raise ValueError("Positive integer batch index required")
     if output is not None and output_root is not None:
         raise ValueError("Use output or output_root, not both")
-    meta=batch_metadata(config,sources,store,dmin,dmax,CR_thr,coin_dist,uncert_flag)
+    meta=batch_metadata(config,sources,store,dmin,dmax,CR_thr,coin_dist,uncert_flag,
+                        science_weights=science_weights)
     meta["sampling_domain"]=str(sampling_domain)
     fingerprint=catalogue_fingerprint(sources,distances,gps)
     if output_root is not None:
@@ -71,6 +72,7 @@ def pbh_inject_v3_V_calc_fu(config,catalogue,store,*,dmin,dmax,output=None,
     field("PN order override",PN_order if PN_order is not None else "Catalogue")
     field("Mass ratio (q)",q if q is not None else "Catalogue")
     field("Uncertainty grid","Enabled" if uncert_flag else "Disabled")
+    field("Science-weighted FU counts","Enabled" if science_weights else "Legacy unweighted")
     field("Output directory",path_text(Path(output).parent) if output is not None else "In memory")
     valid=np.zeros(n,bool); found=np.zeros(n,bool); passed=np.zeros(n,bool)
     best=np.zeros((17,n)); dists=np.full(n,np.inf)
@@ -171,7 +173,7 @@ def pbh_inject_v3_V_calc_fu(config,catalogue,store,*,dmin,dmax,output=None,
                         cfg=fu.followup_config(s,2.,ref_fraction=config.ref_perc_time,injection_source=truth)
                         p,b=loader(det,s,cfg)
                         log(f"    Computing {det}1 follow-up Hough map...")
-                        maps.append(fu.followup_map(p,b,s,cfg))
+                        maps.append(fu.followup_map(p,b,s,cfg,science_weights=science_weights))
                         followup_map_summary(det,maps[-1])
                     except fu.HeterodyneWindowError as exc:
                         field(f"{det}1 template",f"REJECTED - {exc}",indent=4)

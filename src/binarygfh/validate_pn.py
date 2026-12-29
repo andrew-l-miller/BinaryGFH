@@ -46,7 +46,8 @@ def paired_production(q,settings_path,reference_dir="validation/matlab/fixtures/
         r=loadmat(m,simplify_cells=True)
         out=output/f"PN{order:g}"/"injection_result.mat"
         a=pbh_inject_v3_V_calc_fu(cfg,m,store,dmin=r["dmin"],dmax=r["dmax"],
-                                output=out,CR_thr=5.,coin_dist=3.,uncert_flag=True)
+                                output=out,CR_thr=5.,coin_dist=3.,uncert_flag=True,
+                                science_weights=settings.get("followup_science_weights",False))
         compare_files("inject",out,m)
         for key in ("d_all","h0_all","t00_all","pdet_fu","Verr_fu"):
             check(key,np.squeeze(a[key]),np.squeeze(r[key]))

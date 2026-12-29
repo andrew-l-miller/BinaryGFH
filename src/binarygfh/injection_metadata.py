@@ -31,7 +31,7 @@ def campaign_id(metadata):
                                     allow_nan=False).encode()).hexdigest()[:16]
 
 
-def batch_metadata(config,sources,store,dmin,dmax,CR_thr,coin_dist,uncert_flag):
+def batch_metadata(config,sources,store,dmin,dmax,CR_thr,coin_dist,uncert_flag,*,science_weights=True):
     masses=[float(s["mc"] if "mc" in s else physics.calc_mc_with_k(abs(s["kn"]))) for s in sources]
     models=[(float(s.get("PN_order",0)),float(s.get("q",1)),
              "signal_duration" in s) for s in sources]
@@ -42,7 +42,7 @@ def batch_metadata(config,sources,store,dmin,dmax,CR_thr,coin_dist,uncert_flag):
                 pn_campaign=bounded,Ninj=len(sources),dmin=float(dmin),dmax=float(dmax),
                 CR_thr=float(CR_thr),coin_dist=float(coin_dist),uncert_flag=bool(uncert_flag),
                 noise="white" if isinstance(store,SyntheticNoiseStore) else "real",
-                homogeneous=homogeneous)
+                homogeneous=homogeneous,followup_science_weights=bool(science_weights))
     if isinstance(store,SyntheticNoiseStore):
         meta.update(noise_seed=store.seed, noise_amp=store.ampnoise,
                     noise_sample_rate=store.sample_rate,noise_normw=store.normw)

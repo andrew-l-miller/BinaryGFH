@@ -14,7 +14,8 @@ pipeline, not yet a waveform bank for arbitrary compact binaries.
   follow-up, injections and volume aggregation; local/GFAL I/O and HTCondor.
 
 The five production function names, MAT schemas, search grids and physical
-conventions are carried over. No new physics or search statistic is introduced.
+conventions are carried over. Production follow-up now uses the science weights
+in the Hough votes, consistently with the local background estimation.
 
 ## Install
 
@@ -71,6 +72,23 @@ Replace GPS with a real integer time. Commands assume configuration 5 (71–169 
 recommendation. The five standard configurations remain in the example scripts
 and batch generator. See [production guide](docs/production.md) and
 [example scripts](examples/README.md).
+
+### Follow-up science weights
+
+Real-search and injection follow-up use science-weighted Hough counts by default
+(`"followup_science_weights": true` in the top-level JSON settings). Vetoed FFT
+peaks have weight `1e-20`, so they no longer contribute unit votes while the
+background treats them as vetoed. The geometric in-band coverage rule, grids,
+thresholds and other vetoes are unchanged. The follow-up summaries/survivors and
+injection campaign metadata record the mode; injection campaign IDs differ by
+mode. Use a new output root when changing the mode.
+
+For reproducibility of pre-correction MATLAB results only, set
+`"followup_science_weights": false`. The legacy comparison scripts explicitly
+select this mode for their existing compiled MATLAB references. A new corrected
+MATLAB reference must use the same science-weighted vote rule before comparing;
+run the CNAF validation script with `FU_SCIENCE_WEIGHTS=1` only against those
+recompiled executables and a fresh output directory.
 
 ## CNAF / HTCondor
 
