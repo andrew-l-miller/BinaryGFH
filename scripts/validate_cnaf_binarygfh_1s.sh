@@ -13,7 +13,7 @@ export PYTHONUNBUFFERED=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREA
 SCRIPT_PATH=$(realpath "${BASH_SOURCE[0]}")
 REPO=${REPO:-$(dirname "$(dirname "$SCRIPT_PATH")")}
 REF=${REF:-$(dirname "$REPO")/o4-pbh-cw-reference}
-export EXPECTED_PYHOUGH=${EXPECTED_PYHOUGH:-0.2.2}
+export EXPECTED_PYHOUGH=${EXPECTED_PYHOUGH:-0.2.3}
 export SCRIPT_PATH
 MCR=${MCR:-/opt/exp_software/virgo/matlab_compiler_runtime/R2022b}
 SCI=${SCI:-$REF/segments}

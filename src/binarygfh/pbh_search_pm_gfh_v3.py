@@ -84,11 +84,16 @@ def search_peakmap(c,start,det,peaks,basic,*,truth=None):
     field("Hough map (x, k)",f"{len(info['gridx'])} x {len(k)} ({counts.size:,} pixels)")
     log("  Computing noise background and critical ratio...")
     mu,st=gfh.vary_p0_hfdf_compute_mu_sigma_nonuni_grids(info["gridx"],k,11/3,c.TFFT,basic,epoch,p0)
-    cr=np.divide(counts.T-mu,st,out=np.zeros_like(mu),where=st>0)
+    cr=cand_sel.critical_ratio(counts.T,mu,st)
     info.update(MU=mu,ST=st)
     quota=max(10,int(np.floor(counts.size*c.fap)))
-    field("Critical ratio (CR)",f"mean {np.mean(cr):.3f}, std {np.std(cr):.3f}")
-    field("Maximum CR",f"{np.max(cr):.3f}")
+    finite=cr[np.isfinite(cr)]
+    field("Valid CR pixels",f"{finite.size:,} / {cr.size:,}")
+    if finite.size:
+        field("Critical ratio (CR)",f"mean {np.mean(finite):.3f}, std {np.std(finite):.3f}")
+        field("Maximum CR",f"{np.max(finite):.3f}")
+    else:
+        field("Critical ratio (CR)","Undefined for every pixel; no candidates")
     section("Candidate selection and exposure" if truth is not None else "3. Candidate selection and science exposure")
     log("  Selecting Hough candidates...")
     cand,job=cand_sel.select_cands_transients_nonuni(cr,info,quota)

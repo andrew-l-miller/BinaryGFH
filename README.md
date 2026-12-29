@@ -26,8 +26,8 @@ python -m pytest -q
 binarygfh --help
 ```
 
-The dependency minimums are PyHough 0.2.2 (including the MATLAB-compatible
-candidate-growth fix) and GWOSC-CW 0.0.3. For science runs use the exact tested releases/commits,
+The dependency minimums are PyHough 0.2.3 (including MATLAB-compatible
+candidate growth and undefined-CR masking) and GWOSC-CW 0.0.3. For science runs use the exact tested releases/commits,
 not unreviewed upgrades. Install editable dependency checkouts first if needed.
 
 ## Start with synthetic data
@@ -90,7 +90,7 @@ For the CNAF O4a 1-second configuration, use the existing compiled MATLAB
 reference and run the complete five-stage regression from this checkout:
 
 ```sh
-python -m pip install pyhough==0.2.2
+python -m pip install pyhough==0.2.3
 python -m pip install -e ".[test]"
 python -m pip check
 bash scripts/validate_cnaf_binarygfh_1s.sh

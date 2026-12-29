@@ -61,7 +61,7 @@ for actual independent data-product validation.
 From the BinaryGFH checkout in the Python 3.12 environment:
 
 ```sh
-python -m pip install pyhough==0.2.2
+python -m pip install pyhough==0.2.3
 python -m pip install -e ".[test]"
 python -m pip check
 python -m pytest -q
@@ -104,7 +104,12 @@ OUT=/absolute/path/to/work/O4a_TFFT1_validation_TIMESTAMP   bash scripts/validat
 ```
 
 For release validation, use a fresh directory. The script requires PyHough
-0.2.2 by default (override `EXPECTED_PYHOUGH` for a future release) and checks
+0.2.3 by default (override `EXPECTED_PYHOUGH` for a future release) and checks
 provenance on resume. The final PASS is written only after all stages pass.
 The regression is limited to the specified windows and sources; it does not
 certify O4c data or survey sensitivity.
+
+The zero/nonfinite-background-variance correction intentionally differs from
+legacy MATLAB when CR is undefined. Valid-pixel CR values and the nominal
+trial count are unchanged. A legacy comparison that encounters undefined
+pixels may fail; inspect the masks rather than relaxing the tolerance.
