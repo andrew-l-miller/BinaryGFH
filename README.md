@@ -26,8 +26,8 @@ python -m pytest -q
 binarygfh --help
 ```
 
-The dependency minimums are PyHough 0.2.1 and GWOSC-CW 0.0.3 (the versions
-on GitHub at migration). For science runs use the exact tested releases/commits,
+The dependency minimums are PyHough 0.2.2 (including the MATLAB-compatible
+candidate-growth fix) and GWOSC-CW 0.0.3. For science runs use the exact tested releases/commits,
 not unreviewed upgrades. Install editable dependency checkouts first if needed.
 
 ## Start with synthetic data
@@ -81,9 +81,23 @@ Job generation does not submit anything. See [CNAF guide](condor/README.md).
 ## Scientific validation
 
 Independent MATLAB comparison, PN tests and paired campaign commands remain
-available. Independent MATLAB reference generation stays in the original
-authorized repository; no MATLAB/SNAG code, compiled executables, credentials,
+available. Independent MATLAB reference generation and production source stay
+in the original authorized repository; only a small validation wrapper is
+included here. No MATLAB/SNAG production code, compiled executables, credentials,
 archived SFDBs or historical outputs are redistributed here.
+
+For the CNAF O4a 1-second configuration, use the existing compiled MATLAB
+reference and run the complete five-stage regression from this checkout:
+
+```sh
+python -m pip install pyhough==0.2.2
+python -m pip install -e ".[test]"
+python -m pip check
+bash scripts/validate_cnaf_binarygfh_1s.sh
+```
+
+See the MATLAB verification guide below for prerequisites, overrides and
+resume instructions. A passing CI run alone does not establish CNAF equivalence.
 See [MATLAB verification](validation/matlab/README.md) and
 [PN validation](docs/PN_VALIDATION.md).
 

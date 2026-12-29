@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "binarygfh"
-version = "0.1.0"
+version = "0.1.1"
 description = "BinaryGFH-v2 production pipeline for long-duration compact-binary gravitational-wave searches"
 readme = "README.md"
 requires-python = ">=3.9"
@@ -12,7 +12,7 @@ authors = [{name = "Andrew L. Miller"}]
 dependencies = [
     "numpy",
     "scipy",
-    "pyhough>=0.2.1",
+    "pyhough>=0.2.2",
     "gwosc-cw>=0.0.3",
 ]
 
