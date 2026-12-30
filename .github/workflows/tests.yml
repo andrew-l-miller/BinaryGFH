@@ -2,7 +2,17 @@ name: Tests and package build
 
 on:
   push:
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - 'tutorials/**'
+      - '**/*.ipynb'
   pull_request:
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - 'tutorials/**'
+      - '**/*.ipynb'
   workflow_dispatch:
 
 jobs:
