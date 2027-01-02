@@ -12,7 +12,7 @@ authors = [{name = "Andrew L. Miller"}]
 dependencies = [
     "numpy",
     "scipy",
-    "pyhough>=0.2.3",
+    "pyhough>=0.3.1",
     "gwosc-cw>=0.0.3",
 ]
 

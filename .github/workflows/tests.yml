@@ -35,7 +35,7 @@ jobs:
         run: |
           python -m pip install \
             "gwosc-cw==0.0.3" \
-            "pyhough==0.2.3"
+            "pyhough==0.3.1"
 
       - name: Install BinaryGFH
         run: python -m pip install ".[test]"
