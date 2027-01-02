@@ -13,7 +13,7 @@ dependencies = [
     "numpy",
     "scipy",
     "pyhough>=0.3.1",
-    "gwosc-cw>=0.0.3",
+    "gwosc-cw>=0.0.5",
 ]
 
 [project.optional-dependencies]
