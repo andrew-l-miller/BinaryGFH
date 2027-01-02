@@ -25,7 +25,7 @@ def test_science_schedule_and_laptop_coverage():
         gps=coarse_schedule(CFG,{"starts":"many","where_am_i":"cnaf"},store)
     np.testing.assert_array_equal(gps,[150,250,350,850,950])
     np.testing.assert_array_equal(coarse_schedule(CFG,{"starts":"many","where_am_i":"laptop"},store),
-                                  [200,300,900,1000])
+                                  [300,400,1000])
     assert coarse_detectors({"starts":"many","where_am_i":"cnaf"},"H")==("H",)
     assert coarse_detectors({"starts":"many","where_am_i":"laptop"},"H")==("H","L")
     with TemporaryDirectory() as d:

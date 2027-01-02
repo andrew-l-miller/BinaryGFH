@@ -20,8 +20,8 @@ def test_interval_intersection_and_master_gaps():
         [[200,250],[350,400],[500,600]])
     store=SimpleNamespace(index={"H":[(100,200,None,None),(200,200,None,None),
                                       (400,200,None,None)]})
-    # Master labels span half tbase. Adjacent masters merge; gaps remain.
-    np.testing.assert_array_equal(master_coverage(store,"H"),[[100,300],[400,500]])
+    # The central half starts at GPS + tbase/4. Gaps remain.
+    np.testing.assert_array_equal(master_coverage(store,"H"),[[150,350],[450,550]])
 
 
 def test_matlab_policy_distinct_then_independent():
@@ -49,9 +49,9 @@ def test_laptop_filter_and_cnaf_sampling():
                           index={"H":[(100,1200,None,None),(1000,800,None,None)],
                                  "L":[(200,1000,None,None),(1100,800,None,None)]})
     np.testing.assert_array_equal(coincident_injection_intervals(store,100,domain="sfdb"),
-                                  [[200,700],[1100,1400]])
+                                  [[450,950],[1300,1600]])
     a=get_pbh_injection_times(store,100,4,domain="sfdb")
-    assert all((200<=x and x+100<=700) or (1100<=x and x+100<=1400) for x in a)
+    assert all((450<=x and x+100<=950) or (1300<=x and x+100<=1600) for x in a)
     assert resolve_sampling_domain({},platform="darwin")=="sfdb"
     assert resolve_sampling_domain({},platform="linux")=="science"
     assert resolve_sampling_domain({"where_am_i":"cnaf"},platform="darwin")=="science"
@@ -79,7 +79,7 @@ def test_example_real_multiple_auto_and_explicit(tmp_path):
         times=cat["t00_all"]
         assert len(set(times))==2
         assert np.diff(np.sort(times))[0]>=314
-        assert np.all(times>=t) and np.all(times+314<=t+1024)
+        assert np.all(times>=t+512) and np.all(times+314<=t+1536)
         assert driver.call_args.kwargs["output"] is None
         ex.ex_pbh_inject_v3_V_calc_fu(5,.01,2,3.5,1,icwhite=0,output=tmp_path,
                                      save_output=False,starts=[t])

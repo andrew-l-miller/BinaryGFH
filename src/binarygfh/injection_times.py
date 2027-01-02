@@ -1,6 +1,7 @@
 """MATLAB-style H1/L1 injection-time selection, with optional local coverage."""
 import sys
 import numpy as np
+from pyhough.FFTing import usable_interval
 
 
 def merge_intervals(intervals):
@@ -40,13 +41,13 @@ def master_coverage(store,det):
     """Nominal short-SFT epoch coverage, using headers already in memory.
 
     FFTing.change_FFT_length labels the middle half of each master with
-    short-SFT epochs starting at gps_sec; its span is tbase/2, not tbase.
+    short-SFT epochs starting at gps_sec+tbase/4; its span is tbase/2.
     Headers cannot certify nonzero strain within that span.
     """
     if hasattr(store,"index"):
-        spans=[(gps,gps+tbase/2) for gps,tbase,*_ in store.index[det]]
+        spans=[usable_interval(gps,tbase) for gps,tbase,*_ in store.index[det]]
     elif hasattr(store,"data"):
-        spans=[(h.gps_sec,h.gps_sec+h.tbase/2) for h,_ in store.data[det]]
+        spans=[usable_interval(h.gps_sec,h.tbase) for h,_ in store.data[det]]
     else:
         raise ValueError("SFDB coverage filtering requires indexed master headers")
     return merge_intervals(spans)
@@ -85,7 +86,7 @@ def get_independent_t0s(segments,duration):
     return np.concatenate(starts) if starts else np.empty(0,float)
 
 
-def get_pbh_injection_times(store,duration,Ninj,batch_ind=1,*,domain="science"):
+def get_pbh_injection_times(store,duration,Ninj,batch_ind=1,*,domain="science",seed=None):
     """Sample segment starts or independent windows, without replacement.
 
     Matches MATLAB get_pbh_injection_times sampling policy and batch seed;
@@ -96,7 +97,7 @@ def get_pbh_injection_times(store,duration,Ninj,batch_ind=1,*,domain="science"):
     segments=coincident_injection_intervals(store,duration,domain=domain)
     if not len(segments):
         raise ValueError(f"No coincident H/L science windows of {duration:g} s in {domain} domain")
-    if len(segments)>=Ninj:
+    if seed is None and len(segments)>=Ninj:
         pool=segments[:,0]
         policy="Distinct coincident segments"
     else:
@@ -104,8 +105,11 @@ def get_pbh_injection_times(store,duration,Ninj,batch_ind=1,*,domain="science"):
         policy="Independent duration-long windows"
     if len(pool)<Ninj:
         raise ValueError(f"Only {len(pool)} independent injection windows in {domain} domain; requested {Ninj}")
-    seed=3000000+int(batch_ind)
-    idx=np.random.RandomState(seed).choice(len(pool),size=int(Ninj),replace=False)
+    if seed is None:
+        seed=3000000+int(batch_ind)
+        idx=np.random.RandomState(seed).choice(len(pool),size=int(Ninj),replace=False)
+    else:
+        idx=np.random.default_rng(seed).choice(len(pool),size=int(Ninj),replace=False)
     from .progress import section,field
     section("Automatic injection times")
     field("Sampling domain","H/L science + SFDB coverage" if domain=="sfdb" else "H/L science segments")

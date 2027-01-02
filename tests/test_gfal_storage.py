@@ -93,7 +93,8 @@ def test_gfal_sfdb_exact_index_and_lazy_download(tmp_path):
         from binarygfh.data import SFDBStore
         store=SFDBStore.__new__(SFDBStore)
         store.index={"H":records};store.file_sizes=sizes;store.reader=reader
-        assert [h.gps_sec for h,_ in store.masters("H",100,1,.5)]==[100]
+        assert list(store.masters("H",100,1,.5))==[]
+        assert [h.gps_sec for h,_ in store.masters("H",102,1,.5)]==[100]
         copies=[args for c,args in s.calls if c=="gfal-copy"]
         assert len(copies)==1 and copies[0][0].endswith("a.SFDB09")
         s.files["H/c.SFDB09"]=b"new"

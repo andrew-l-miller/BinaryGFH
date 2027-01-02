@@ -163,8 +163,10 @@ def existing_coarse_products(config,start,det,paths):
 
 
 def pbh_search_pm_gfh_v3(config, start, det, store, *, truth=None, outdir=None, save_pm_hm_flag=False,
-                          resume=False):
+                          resume=False, psd=None):
     """One window. Batch drivers call this with each requested GPS start."""
+    if psd and psd.get("psd_method")=="long_hp" and (truth is None or outdir is not None):
+        raise ValueError("Long PSD is currently scoped to in-memory coarse injection recovery")
     tic=perf_counter()
     paths=coarse_output_paths(config,start,det,outdir,save_pm_hm_flag,truth) if outdir is not None else {}
     if resume and truth is not None and paths:
@@ -192,7 +194,8 @@ def pbh_search_pm_gfh_v3(config, start, det, store, *, truth=None, outdir=None, 
     section("Peakmap construction" if truth is not None else "1. Peakmap construction")
     try:
         peaks,basic=build_peakmap(store,det,start,config.dur,config.TFFT,
-                                  (config.minf,config.maxf),truth=truth,science_fraction=config.science_fraction)
+                                  (config.minf,config.maxf),truth=truth,science_fraction=config.science_fraction,
+                                  **(psd or {}))
     except NoUsableData as exc:
         log(f"  No usable peakmap -- {exc}")
         raise

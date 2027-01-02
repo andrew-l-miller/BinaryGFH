@@ -7,6 +7,7 @@ import numpy as np
 
 from .cnaf_jobs import absolute, _site, _read, _write, accounting_lines
 from .data import science_segments
+from pyhough.FFTing import usable_interval
 from .injection_times import intersect_intervals
 from .pbh_search_pm_gfh_v3 import SearchConfig, coarse_output_paths
 from .compare_production import compare_coarse_arrays, check
@@ -21,7 +22,7 @@ def choose_starts(science_dir, index_dir, run, duration, count):
     for det in ("H", "L"):
         science = science_segments(Path(science_dir)/f"Science{det}_{run}.txt")
         with np.load(Path(index_dir)/f"SFDB_index_{det}.npz", allow_pickle=False) as idx:
-            coverage = np.column_stack((idx["gps"], idx["gps"]+idx["tbase"]/2))
+            coverage = np.column_stack(usable_interval(idx["gps"], idx["tbase"]))
         available = intersect_intervals(science, coverage)
         spans = available if spans is None else intersect_intervals(spans, available)
     # Leave two seconds at each boundary for the short FFT endpoint convention.

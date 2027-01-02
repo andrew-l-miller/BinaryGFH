@@ -304,3 +304,6 @@ The test workflow runs on code, dependency, configuration, test or workflow chan
 - [MATLAB verification](validation/matlab/README.md)
 
 The historical MATLAB/Python reference is not redistributed here. The package is a Python port; for reproducible scientific results, verify the current environment against the original validated data and conventions.
+
+For a CNAF-native coarse-only comparison of A (standard AR) and D (high-pass + long raw PSD), see
+[paired PSD injection campaigns](condor/paired_injections.md).

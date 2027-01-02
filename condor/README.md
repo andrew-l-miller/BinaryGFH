@@ -51,3 +51,6 @@ binarygfh-pilot compare "$JOBS"
 The compiled MATLAB function must accept explicit sfdbdir and scidir arguments.
 Validate the pilot before submitting other stages.
 See [full production guide](../docs/production.md).
+
+For paired coarse-only PSD comparisons and adaptive volume shells, see
+[paired CNAF injection campaigns](paired_injections.md).

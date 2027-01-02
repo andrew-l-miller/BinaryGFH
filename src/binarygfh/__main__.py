@@ -30,6 +30,13 @@ def main():
     p.add_argument("--pn-order",type=float)
     p.add_argument("--q",type=float)
     p.add_argument("--catalogue")
+    p.add_argument("--psd-method",choices=("standard","long_hp"))
+    p.add_argument("--long-psd-duration",type=float)
+    p.add_argument("--long-psd-blocks",type=int)
+    p.add_argument("--long-psd-mode",choices=("median","ar","raw"))
+    p.add_argument("--no-followup",action="store_true")
+    p.add_argument("--paired",action="store_true")
+    p.add_argument("--paired-seed",type=int)
     p.add_argument("--starts",type=float,nargs="+")
     p.add_argument("--no-uncertainty",action="store_true")
     p.add_argument("--allow-empty-coinc",action="store_true",help="Only after completed coincidence jobs")
@@ -75,6 +82,11 @@ def run_stage(a,s,p):
                          science_weights=s.get("followup_science_weights",True))
     elif a.stage=="inject":
         from .injection_campaign import run_injection_campaign
+        for key in ("psd_method","long_psd_duration","long_psd_blocks","long_psd_mode","paired_seed"):
+            if getattr(a,key) is not None:
+                s[key]=getattr(a,key)
+        if a.no_followup: s["followup_enabled"]=False
+        if a.paired: s["paired"]=True
         run_injection_campaign(cfg,s,store,out,mc=a.mc,Ninj=a.ninj,
             dmin=a.dmin,dmax=a.dmax,PN_order=a.pn_order,q=a.q,catalogue=a.catalogue,
             starts=a.starts,batch_ind=a.batch,sampling_domain=a.sampling_domain,

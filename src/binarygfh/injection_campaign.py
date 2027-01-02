@@ -1,5 +1,7 @@
 """Generate or load injection catalogues and dispatch production batches."""
 from pathlib import Path
+import hashlib
+import json
 import numpy as np
 from .storage import loadmat
 from .data import as_list
@@ -7,7 +9,7 @@ from .injection_times import get_pbh_injection_times, resolve_sampling_domain
 from .injection_metadata import default_injection_dmax
 from pyhough.pbh_pn import validate_pn_options
 
-def make_example_catalogue(cfg, mc, dmax, gps, *, batch_ind=1, dmin=0.):
+def make_example_catalogue(cfg, mc, dmax, gps, *, batch_ind=1, dmin=0., seed=None):
     """Draw the same example distributions as the MATLAB source generator.
 
     Uniform volume, f0 in [minf,maxf/2], uniform RA, declination, cos(iota)
@@ -25,13 +27,14 @@ def make_example_catalogue(cfg, mc, dmax, gps, *, batch_ind=1, dmin=0.):
     k = float(physics.calc_k(mc))
     const = physics.constants()
     sources, distances = [], []
+    rng=np.random.default_rng(seed) if seed is not None else None
     for i, t in enumerate(gps, 1):
         global_inj = (batch_ind-1)*len(gps)+i
-        u = np.random.RandomState(1000000+global_inj).rand()
+        u = rng.random() if rng is not None else np.random.RandomState(1000000+global_inj).rand()
         d = (dmin**3+u*(dmax**3-dmin**3))**(1/3)
         # Matches the parameter ranges and separate distance/source seeds
         # of gen_rand_pow_law_sig; do not assume cross-language RNG equality.
-        v = np.random.RandomState(2000000+global_inj).rand(8)
+        v = rng.random(8) if rng is not None else np.random.RandomState(2000000+global_inj).rand(8)
         f0 = cfg.minf+(cfg.maxf/2-cfg.minf)*v[0]
         a, dec, ci, psi = 360*v[2], -90+180*v[3], -1+2*v[4], -90+180*v[5]
         # Legacy astro_coord equatorial -> ecliptic rotation.
@@ -54,12 +57,27 @@ def make_example_catalogue(cfg, mc, dmax, gps, *, batch_ind=1, dmin=0.):
 def run_injection_campaign(cfg,s,store,out,*,dmax=None,Ninj=None,PN_order=None,q=None,
         catalogue=None,starts=None,dmin=None,batch_ind=1,mc=None,
         uncert_flag=True,CR_thr=5.,coin_dist=3.,save_output=True,sampling_domain=None,
-        path_resolver=Path,example_config=None,runner=None):
+        path_resolver=Path,example_config=None,runner=None,
+        psd=None,followup_enabled=None,paired=None,paired_seed=None):
     """Run one batch. Production defaults use MATLAB distance calibration."""
     if runner is None:
         from .pbh_inject_v3_V_calc_fu import pbh_inject_v3_V_calc_fu as runner
     if batch_ind<1 or (Ninj is not None and Ninj<1):
         raise ValueError("Positive batch and injection count required")
+    from .psd_options import psd_options
+    if psd is None:
+        psd=psd_options(s.get("psd_method","standard"),s.get("long_psd_duration",4.),
+                        s.get("long_psd_blocks",8),s.get("long_psd_mode","raw"))
+    else:
+        psd=psd_options(psd["psd_method"],psd["long_psd_duration"],
+                        psd["long_psd_blocks"],psd["long_psd_mode"])
+    followup_enabled=bool(s.get("followup_enabled",True) if followup_enabled is None else followup_enabled)
+    paired=bool(s.get("paired",False) if paired is None else paired)
+    paired_seed=int(s.get("paired_seed",0) if paired_seed is None else paired_seed)
+    if paired_seed<0:
+        raise ValueError("paired_seed must be nonnegative")
+    if psd["psd_method"]=="long_hp" and (followup_enabled or cfg.TFFT not in (.5,1.) or s.get("icwhite",0)):
+        raise ValueError("Method D requires real data, coarse-only recovery and TFFT=0.5 or 1 s")
     catalogue = catalogue if catalogue is not None else s.get("catalogue")
     domain="catalogue" if catalogue is not None else "explicit"
     if catalogue is None:
@@ -72,6 +90,13 @@ def run_injection_campaign(cfg,s,store,out,*,dmax=None,Ninj=None,PN_order=None,q
         if mc is None: raise ValueError("Specify the injected chirp mass (mc)")
         PN_order, q = validate_pn_options(s.get("PN_order",0) if PN_order is None else PN_order,
                                            s.get("q",1) if q is None else q)
+        # Seed by physical draw identity, independent of PSD and stable when
+        # other shells are added. Separate GPS and source random streams.
+        seed=None
+        if paired:
+            key=json.dumps([paired_seed,cfg.run,cfg.tag,float(mc),dmin,dmax,Ninj,batch_ind],
+                           separators=(",",":"))
+            seed=int.from_bytes(hashlib.sha256(key.encode()).digest()[:8],"little")
         requested=starts if starts is not None else s.get("starts",[])
         if isinstance(requested,str) and requested.lower()=="many" and starts is None:
             requested=[]
@@ -84,7 +109,8 @@ def run_injection_campaign(cfg,s,store,out,*,dmax=None,Ninj=None,PN_order=None,q
         elif not white and (example_config is None or Ninj>1 or not len(available)):
             # MATLAB's t00='many': do not use the coarse-search starts list.
             domain=resolve_sampling_domain(s,sampling_domain)
-            gps=get_pbh_injection_times(store,cfg.dur,Ninj,batch_ind,domain=domain)
+            gps=get_pbh_injection_times(store,cfg.dur,Ninj,batch_ind,domain=domain,
+                                         **({"seed":seed} if seed is not None else {}))
         elif not white:
             # Preserve the fixed single-injection MATLAB example.
             if example_config==1 and cfg.run=="O4a" and list(available)==[1368983715]:
@@ -107,7 +133,7 @@ def run_injection_campaign(cfg,s,store,out,*,dmax=None,Ninj=None,PN_order=None,q
             seg=store.segments[det]
             if not all(np.any((seg[:,0]<=t)&(t+cfg.dur<=seg[:,1])) for t in gps):
                 raise ValueError(f"Not all injection windows are in {det} science time")
-        r=make_example_catalogue(cfg,mc,dmax,gps,batch_ind=batch_ind,dmin=dmin)
+        r=make_example_catalogue(cfg,mc,dmax,gps,batch_ind=batch_ind,dmin=dmin,seed=None if seed is None else seed+1)
     else:
         r=loadmat(path_resolver(str(catalogue).format(batch=batch_ind)),simplify_cells=True)
         if starts is not None or mc is not None or sampling_domain is not None:
@@ -137,4 +163,6 @@ def run_injection_campaign(cfg,s,store,out,*,dmax=None,Ninj=None,PN_order=None,q
         output_root=Path(out)/"inj" if save_output else None,batch_ind=batch_ind,
         sampling_domain=domain,
         CR_thr=CR_thr,coin_dist=coin_dist,uncert_flag=uncert_flag,PN_order=PN_order,q=q,
-         science_weights=s.get("followup_science_weights",True))
+         science_weights=s.get("followup_science_weights",True),
+         **({"psd":psd,"followup_enabled":followup_enabled,"paired_seed":paired_seed if paired else None}
+            if paired or not followup_enabled or psd["psd_method"]!="standard" else {}))

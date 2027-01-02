@@ -12,8 +12,8 @@ authors = [{name = "Andrew L. Miller"}]
 dependencies = [
     "numpy",
     "scipy",
-    "pyhough>=0.2.3",
-    "gwosc-cw>=0.0.3",
+    "pyhough>=0.3.1",
+    "gwosc-cw>=0.0.5",
 ]
 
 [project.optional-dependencies]
@@ -29,6 +29,7 @@ binarygfh-compare = "binarygfh.compare_production:main"
 binarygfh-validate-pn = "binarygfh.validate_pn:main"
 binarygfh-validate-production = "binarygfh.validate_production:main"
 binarygfh-volume = "binarygfh.analyze_pbh_injection_V_fu:main"
+binarygfh-paired-volume = "binarygfh.paired_volume:main"
 binarygfh-provenance = "binarygfh.provenance:main"
 
 [tool.setuptools.packages.find]

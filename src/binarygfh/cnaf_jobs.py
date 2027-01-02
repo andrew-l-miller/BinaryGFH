@@ -24,6 +24,12 @@ MASSES = (
 SELECTED = (.01211064,.01710384,.02782295,.06392035,.09221993)
 # Radii in the checked-in O4a/b FU input tables (not the newer default function).
 HISTORICAL_DMAX = (1100.,1600.,2100.,2800.,2400.)
+# A/D pilot: absolute kpc edges, chosen to sample the transition and outer tail
+# even if the new conditioning substantially increases the distance reach.
+PAIRED_SHELL_EDGES = {
+    4: (0.,500.,1000.,2000.,3000.,4000.,5000.,6000.,8000.),  # 1 s
+    5: (0.,500.,1000.,1500.,2000.,3000.,4000.,5000.,6000.),  # 0.5 s
+}
 STAGES = ("coarse","coinc","select","followup","inject")
 COLS = ("job_id","config","det","batch","nbatches","lag","mc","dmax","ninj","pn","q")
 
@@ -171,6 +177,9 @@ def prepare(args):
         raise ValueError("Configurations must be 1--5")
     if not 1<=args.coarse_limit<=args.coarse_batches or args.injection_batches<1 or args.ninj<1:
         raise ValueError("Invalid batch counts")
+    injection_start=getattr(args,"injection_start_batch",1)
+    if injection_start<1:
+        raise ValueError("Injection start batch must be positive")
     if args.dmax is not None and not (math.isfinite(args.dmax) and args.dmax>0):
         raise ValueError("dmax must be positive (kpc)")
     if not all(math.isfinite(v) and v>0 for v in (args.cr_thr,args.coin_dist,args.tfft_up_factor)):
@@ -228,6 +237,53 @@ def prepare(args):
             raise FileNotFoundError(archive)
         if not archive.name.endswith(".tar.gz"):
             raise ValueError("Use a conda-pack .tar.gz archive")
+    from .psd_options import psd_options
+    methods=list(dict.fromkeys(getattr(args,"psd_methods",None) or ["standard"]))
+    no_fu=getattr(args,"no_followup",False)
+    paired=getattr(args,"paired",False)
+    paired_seed=getattr(args,"paired_seed",0)
+    absolute_shells=getattr(args,"distance_shells",None)
+    fractions=getattr(args,"shell_fractions",None)
+    if paired_seed<0:
+        raise ValueError("paired seed must be nonnegative")
+    if paired and (set(methods)!={"standard","long_hp"} or not no_fu):
+        raise ValueError("Use --paired with --psd-methods standard long_hp --no-followup")
+    if "long_hp" in methods and (not no_fu or any(i not in (4,5) for i in cfgs)):
+        raise ValueError("Method D requires --no-followup and configurations 4 and/or 5")
+    if absolute_shells is not None and (fractions is not None or args.dmax is not None or args.historical_radii):
+        raise ValueError("Absolute shell edges cannot be combined with relative edges or radius overrides")
+    # The revised paired study uses configuration-specific absolute shells by
+    # default. Preserve explicitly requested radius-based comparisons.
+    preset_shells=paired and absolute_shells is None and fractions is None and args.dmax is None and not args.historical_radii
+    if paired and not preset_shells and absolute_shells is None and fractions is None:
+        fractions=[0.,.25,.5,.75,1.,1.25,1.5]
+    for edges in (absolute_shells,fractions):
+        if edges is not None and (len(edges)<2 or not all(math.isfinite(v) and v>=0 for v in edges)
+                                  or any(a>=b for a,b in zip(edges,edges[1:]))):
+            raise ValueError("Shell edges must be finite, nonnegative and strictly increasing")
+    settings_psd=psd_options(methods[0],getattr(args,"long_psd_duration",4.),
+                             getattr(args,"long_psd_blocks",8),getattr(args,"long_psd_mode","raw"))
+    method_options={m:psd_options(m,settings_psd["long_psd_duration"],settings_psd["long_psd_blocks"],settings_psd["long_psd_mode"]) for m in methods}
+    chosen={}
+    for value in getattr(args,"mass",[]) or []:
+        try:
+            idx,val=value.split(":")
+            idx=int(idx); val=float(val)
+        except ValueError as exc:
+            raise ValueError("Use --mass CONFIG:MASS, e.g. --mass 4:0.047") from exc
+        if idx not in cfgs or not math.isfinite(val) or not CONFIGS[idx-1][2]<=val<=CONFIGS[idx-1][3]:
+            raise ValueError("Explicit injection mass outside selected configuration")
+        chosen.setdefault(idx,[]).append(val)
+    three=getattr(args,"masses_per_config",None)==3
+    if (chosen or three) and args.all_masses or chosen and three:
+        raise ValueError("Choose one of --all-masses, --masses-per-config 3, or --mass")
+    if chosen and set(chosen)!=set(cfgs):
+        raise ValueError("Supply at least one explicit mass per selected configuration")
+    if three and any(i not in (4,5) for i in cfgs):
+        raise ValueError("Three-mass pilot is predefined for configurations 4 and 5 only")
+    pilot_masses={4:(.036,.047,.06392035),5:(.075,.084,.098)}
+    inject_options={}
+    new_options=bool(paired or no_fu or absolute_shells is not None or fractions is not None or methods!=["standard"])
     coarse=[]; coinc=[]; inject=[]; settings={}
     for i in cfgs:
         dur,tfft,lo,hi=CONFIGS[i-1]
@@ -248,8 +304,15 @@ def prepare(args):
                 coarse.append(_row(f"c{i}_{det}_{b:04d}",i,det=det,batch=b,nbatches=args.coarse_batches))
         for lag in lags:
             coinc.append(_row(f"c{i}_lag{lag:+d}",i,lag=lag))
-        masses=MASSES[i-1] if args.all_masses else (SELECTED[i-1],)
-        dmax=args.dmax if args.dmax is not None else (HISTORICAL_DMAX[i-1] if args.historical_radii else default_injection_dmax(cfg))
+        masses=(tuple(dict.fromkeys(chosen[i])) if chosen else pilot_masses[i] if three
+                else MASSES[i-1] if args.all_masses else (SELECTED[i-1],))
+        if preset_shells:
+            edges=PAIRED_SHELL_EDGES[i]
+        elif absolute_shells is not None:
+            edges=absolute_shells
+        else:
+            dmax=args.dmax if args.dmax is not None else (HISTORICAL_DMAX[i-1] if args.historical_radii else default_injection_dmax(cfg))
+            edges=[v*dmax for v in fractions] if fractions is not None else [0.,dmax]
         for im,mc in enumerate(masses,1):
             qs=list(dict.fromkeys(args.q))
             if args.m1 is not None:
@@ -262,9 +325,21 @@ def prepare(args):
             for pn in sorted(set(args.pn)):
                 for iq,q in enumerate(qs,1):
                     validate_pn_options(pn,q)
-                    for b in range(1,args.injection_batches+1):
-                        inject.append(_row(f"c{i}_m{im}_pn{pn:g}_q{iq}_{b:04d}",i,
-                                           batch=b,mc=mc,dmax=dmax,ninj=args.ninj,pn=pn,q=q))
+                    for shell,(lo,hi) in enumerate(zip(edges,edges[1:]),1):
+                        for method in methods:
+                            for b in range(injection_start,injection_start+args.injection_batches):
+                                job=f"c{i}_m{im}_pn{pn:g}_q{iq}_{b:04d}"
+                                if new_options:
+                                    job=f"c{i}_m{im}_pn{pn:g}_q{iq}_s{shell:02d}_{method}_{b:04d}"
+                                    inject_options[job]=dict(method_options[method],dmin=lo,
+                                        paired=paired or absolute_shells is not None or fractions is not None,paired_seed=paired_seed,
+                                        followup_enabled=not no_fu)
+                                inject.append(_row(job,i,batch=b,mc=mc,dmax=hi,ninj=args.ninj,pn=pn,q=q))
+    if new_options:
+        site["injection_options"]=inject_options
+        site["injection_expected_batches"]=args.injection_batches
+    if getattr(args,"injections_only",False) or paired:
+        coarse=[]; coinc=[]; site["injections_only"]=True
     bundle.mkdir(parents=True,exist_ok=False)
     (bundle/"configs").mkdir(); (bundle/"logs").mkdir(); (bundle/"status").mkdir()
     shutil.copytree(Path(__file__).parent,bundle/"payload"/"binarygfh",
@@ -279,9 +354,10 @@ def prepare(args):
     _json(bundle/"site.json",site)
     for i,s in settings.items():
         _json(bundle/"configs"/f"config_{i}.json",s)
-    _table(bundle,"coarse",coarse,site)
-    _table(bundle,"coinc",coinc,site)
-    _table(bundle,"select",[_row("zero_lag",cfgs[0],lag=0)],site)
+    if not site.get("injections_only"):
+        _table(bundle,"coarse",coarse,site)
+        _table(bundle,"coinc",coinc,site)
+        _table(bundle,"select",[_row("zero_lag",cfgs[0],lag=0)],site)
     _table(bundle,"inject",inject,site)
     from .provenance import capture
     files = [bundle/"site.json", *sorted((bundle/"configs").glob("*.json")),
@@ -298,7 +374,8 @@ def prepare(args):
         print(f"PILOT: {len(pilot_starts)} explicit GPS windows per detector/config; PM/HM saving enabled.")
     elif site["pilot"]:
         print("PILOT: only the first coarse batches are scheduled, not the full run.")
-    print("Follow-up table is generated AFTER candidate selection.")
+    if not site.get("injections_only"):
+        print("Follow-up table is generated AFTER candidate selection.")
     print("Input path checks on submit host (not a worker mount check):")
     for p in [site["python_env"] or site["python"],site["repo"],*site["sfdb_dirs"].values(),
               str(Path.home()/"maiproxy.jwt"),str(Path.home()/"gfal_with_token.sh"),
@@ -324,6 +401,12 @@ def _command(bundle,stage,row,*,settings_path=None):
                        ("pn","pn-order"),("q","q")):
             cmd+=["--"+flag,str(row[k])]
         cmd+=["--sampling-domain","science"]
+        options=_site(bundle).get("injection_options",{}).get(row["job_id"])
+        if options is not None:
+            for k in ("dmin","psd_method","long_psd_duration","long_psd_blocks","long_psd_mode","paired_seed"):
+                cmd+=["--"+k.replace("_","-"),str(options[k])]
+            if options["paired"]: cmd+=["--paired"]
+            if not options["followup_enabled"]: cmd+=["--no-followup"]
     return cmd
 
 
@@ -500,8 +583,21 @@ def main():
                    help="Explicit matched GPS windows; overrides coarse batch counts and saves PM/HM")
     g.add_argument("--lags",nargs="+",type=int,default=[0])
     g.add_argument("--injection-batches",type=int,default=251)
+    g.add_argument("--injection-start-batch",type=int,default=1,help="First injection batch ID; extend a shell without repeating previous draws")
     g.add_argument("--ninj",type=int,default=50)
     g.add_argument("--all-masses",action="store_true")
+    g.add_argument("--masses-per-config",type=int,choices=[3],help="Three representative masses in configurations 4 and 5")
+    g.add_argument("--mass",action="append",help="Explicit CONFIG:MASS; repeat for each mass")
+    g.add_argument("--psd-methods",nargs="+",choices=("standard","long_hp"))
+    g.add_argument("--long-psd-duration",type=float,default=4.)
+    g.add_argument("--long-psd-blocks",type=int,default=8)
+    g.add_argument("--long-psd-mode",choices=("median","ar","raw"),default="raw")
+    g.add_argument("--no-followup",action="store_true",help="Skip FU inside injection jobs")
+    g.add_argument("--injections-only",action="store_true")
+    g.add_argument("--distance-shells",type=float,nargs="+",help="Absolute shell edges (kpc)")
+    g.add_argument("--shell-fractions",type=float,nargs="+",help="Shell edges relative to each configuration's dmax")
+    g.add_argument("--paired",action="store_true",help="Shared deterministic catalogues; paired 1/0.5 s shell presets unless explicitly overridden")
+    g.add_argument("--paired-seed",type=int,default=0)
     g.add_argument("--dmax",type=float,help="Override all sampling radii (kpc)")
     g.add_argument("--historical-radii",action="store_true")
     g.add_argument("--allow-existing-output",action="store_true",help="Only for a verified compatible output root")

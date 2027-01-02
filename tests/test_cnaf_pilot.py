@@ -12,7 +12,7 @@ def test_pilot_starts(tmp_path):
     for d in ("H", "L"):
         (tmp_path/f"Science{d}_O4c.txt").write_text("INI FIN\n100 2000\n")
         np.savez(tmp_path/f"SFDB_index_{d}.npz", gps=[100,1100], tbase=[2000,2000])
-    assert choose_starts(tmp_path,tmp_path,"O4c",314,2)==[102,1672]
+    assert choose_starts(tmp_path,tmp_path,"O4c",314,2)==[602,1544]
 
 
 def test_matched_condor_tables(tmp_path):

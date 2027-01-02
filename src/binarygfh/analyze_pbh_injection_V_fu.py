@@ -72,10 +72,11 @@ def _pool(meta,entries,expected_batches):
     lo,hi=meta["dmin"]/1000,meta["dmax"]/1000
     volume=4*np.pi/3*(hi**3-lo**3)
     p=nr/nv if nv else np.nan
-    pf=nf/nv if nv else np.nan
-    eta=nf/nr if nr else np.nan
-    eta_lo=(betaincinv(nf,nr-nf+1,.025) if nf else 0.) if nr else np.nan
-    eta_hi=(betaincinv(nf+1,nr-nf,.975) if nf<nr else 1.) if nr else np.nan
+    do_fu=meta.get("followup_enabled",True)
+    pf=nf/nv if nv and do_fu else np.nan
+    eta=nf/nr if nr and do_fu else np.nan
+    eta_lo=(betaincinv(nf,nr-nf+1,.025) if nf else 0.) if nr and do_fu else np.nan
+    eta_hi=(betaincinv(nf+1,nr-nf,.975) if nf<nr else 1.) if nr and do_fu else np.nan
     row=dict(Duration=meta["dur"],TFFT=meta["TFFT"],Mc=meta["Mc"],
              Mcmin=meta["Mcmin"],Mcmax=meta["Mcmax"],PN_order=meta["PN_order"],
              q_mass=meta["q"],bounded_injection=meta["pn_campaign"],Nbatch=len(ids),
