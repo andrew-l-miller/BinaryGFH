@@ -20,7 +20,13 @@ from .pbh_search_follow_up_v2 import followup_loader
 
 
 def pbh_inject_v3_V_calc_fu(config,catalogue,store,*,dmin,dmax,output=None,
-                           CR_thr=5.,coin_dist=3.,uncert_flag=True,PN_order=None,q=None,output_root=None,batch_ind=1,sampling_domain="catalogue",science_weights=True):
+                           CR_thr=5.,coin_dist=3.,uncert_flag=True,PN_order=None,q=None,output_root=None,batch_ind=1,sampling_domain="catalogue",science_weights=True,
+                           psd=None,followup_enabled=True,paired_seed=None):
+    from .psd_options import psd_options
+    psd=psd_options() if psd is None else psd_options(psd["psd_method"],psd["long_psd_duration"],psd["long_psd_blocks"],psd["long_psd_mode"])
+    if psd["psd_method"]=="long_hp" and (followup_enabled or config.TFFT not in (.5,1.)):
+        raise ValueError("Long PSD comparisons require coarse-only recovery at TFFT=0.5 or 1 s")
+    search_options={"psd":psd} if psd["psd_method"]=="long_hp" else {}
     tic=perf_counter()
     r=loadmat(catalogue,simplify_cells=True) if not isinstance(catalogue,dict) else catalogue
     sources=as_list(r["source_all"])
@@ -47,6 +53,11 @@ def pbh_inject_v3_V_calc_fu(config,catalogue,store,*,dmin,dmax,output=None,
     meta=batch_metadata(config,sources,store,dmin,dmax,CR_thr,coin_dist,uncert_flag,
                         science_weights=science_weights)
     meta["sampling_domain"]=str(sampling_domain)
+    if paired_seed is not None or not followup_enabled or psd["psd_method"]!="standard":
+        meta.update(psd,followup_enabled=bool(followup_enabled))
+        if paired_seed is not None:
+            meta["paired_seed"]=int(paired_seed)
+            meta["paired_sampling_version"]=1
     fingerprint=catalogue_fingerprint(sources,distances,gps)
     if output_root is not None:
         output=campaign_output_path(output_root,config,meta,batch_ind)
@@ -97,7 +108,7 @@ def pbh_inject_v3_V_calc_fu(config,catalogue,store,*,dmin,dmax,output=None,
         section(f"Running recovery after {i+1}/{n} injections")
         field("Valid injections",f"{nvalid} / {i+1}")
         field("Coarse recoveries",f"{nr} / {nvalid} ({frac})")
-        field("Follow-up survivors",f"{nfu} / {nr}" if nr else "None (no coarse recovery)")
+        field("Follow-up survivors","Disabled" if not followup_enabled else f"{nfu} / {nr}" if nr else "None (no coarse recovery)")
         field("Injection runtime",f"{runtime_injection_s[i]:.2f} s")
         field("Coarse runtime",f"{runtime_coarse_s[i]:.2f} s")
         field("Follow-up runtime",f"{runtime_followup_s[i]:.2f} s" if np.isfinite(runtime_followup_s[i]) else "Not attempted")
@@ -130,9 +141,9 @@ def pbh_inject_v3_V_calc_fu(config,catalogue,store,*,dmin,dmax,output=None,
         c=replace(config,maxf=fmax)
         det="H"
         try:
-            h=pbh_search_pm_gfh_v3(c,t,"H",store,truth=truth)
+            h=pbh_search_pm_gfh_v3(c,t,"H",store,truth=truth,**search_options)
             det="L"
-            l=pbh_search_pm_gfh_v3(c,t,"L",store,truth=truth)
+            l=pbh_search_pm_gfh_v3(c,t,"L",store,truth=truth,**search_options)
         except NoUsableData as exc:
             field("Injection outcome",f"SKIPPED - no usable {det}1 peakmap: {exc}")
             report_running(i)
@@ -153,7 +164,7 @@ def pbh_inject_v3_V_calc_fu(config,catalogue,store,*,dmin,dmax,output=None,
         field("Parameter match",status+f" ({dists[i]:.3f} bins from injection)")
         field("Critical ratio (H1, L1)",f"{coin['cand1'][5,j]:.3f}, {coin['cand2'][5,j]:.3f}")
         field("Mean critical ratio",f"{best[5,i]:.3f} (threshold {CR_thr:g})")
-        if found[i] and best[5,i]>CR_thr:
+        if followup_enabled and found[i] and best[5,i]>CR_thr:
             followup_tic=perf_counter()
             runtime_coarse_s[i]=followup_tic-injection_tic
             h0=fu.source_from_candidate(coin["cand1"][:,j],t,[c.minf,c.maxf],"H")
@@ -195,7 +206,7 @@ def pbh_inject_v3_V_calc_fu(config,catalogue,store,*,dmin,dmax,output=None,
             field("Follow-up outcome","SURVIVES" if passed[i] else "VETO")
             runtime_followup_s[i]=perf_counter()-followup_tic
         else:
-            field("Follow-up outcome","Not attempted - coarse match/CR requirement not met")
+            field("Follow-up outcome","Disabled" if not followup_enabled else "Not attempted - coarse match/CR requirement not met")
         report_running(i)
     recovered=valid&found&(best[5]>CR_thr)
     num_valid=int(valid.sum()); num_found=int(recovered.sum())
@@ -204,10 +215,10 @@ def pbh_inject_v3_V_calc_fu(config,catalogue,store,*,dmin,dmax,output=None,
         # Retain aborted batches for campaign accounting; volume is undefined.
     volume=4*np.pi/3*(dmax**3-dmin**3)
     pdet=num_found/num_valid if num_valid else np.nan
-    pdet_fu=int((recovered&passed).sum())/num_valid if num_valid else np.nan
+    pdet_fu=int((recovered&passed).sum())/num_valid if num_valid and followup_enabled else np.nan
     out=dict(V=volume*pdet,Verr=volume*np.sqrt(pdet*(1-pdet)/max(num_valid,1)),
              V_fu=volume*pdet_fu,Verr_fu=volume*np.sqrt(pdet_fu*(1-pdet_fu)/max(num_valid,1)),
-             pdet=pdet,pdet_fu=pdet_fu,eta_fu=int((recovered&passed).sum())/num_found if num_found else np.nan,
+             pdet=pdet,pdet_fu=pdet_fu,eta_fu=int((recovered&passed).sum())/num_found if num_found and followup_enabled else np.nan,
              num_found=num_found,num_valid=num_valid,found=found,valid=valid,passed_fu=passed,
              recovered=recovered,best_cands=best,dists_from_inj=dists,d_all=distances,
              h0_all=np.asarray([s["h0"] for s in sources]),t00_all=gps,
@@ -224,7 +235,7 @@ def pbh_inject_v3_V_calc_fu(config,catalogue,store,*,dmin,dmax,output=None,
     field("Valid injections",num_valid)
     field("Aborted injections",n-num_valid)
     field("Coarse recoveries",f"{num_found}/{num_valid} ({pdet:.2%})")
-    field("Post-FU recoveries",f"{int((recovered&passed).sum())}/{num_valid} ({pdet_fu:.2%})")
+    field("Post-FU recoveries",f"{int((recovered&passed).sum())}/{num_valid} ({pdet_fu:.2%})" if followup_enabled else "Disabled")
     field("Follow-up retention",f"{out['eta_fu']:.2%}" if num_found else "N/A (no recoveries)")
     section("Sensitive volume")
     field("Injection volume",f"{volume:.6e} kpc^3")

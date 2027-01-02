@@ -128,9 +128,10 @@ class SFDBStore:
 
     def masters(self,det,start,duration,tfft):
         for gps,tbase,path,pos in self.index[det]:
-            if gps>start+duration+tfft/2:
+            lo,hi=FFTing.usable_interval(gps,tbase)
+            if lo>start+duration+tfft/2:
                 break
-            if gps+tbase/2-tfft/2<start:
+            if hi-tfft/2<start:
                 continue
             local=materialize(path,expected_size=self.file_sizes.get(path))
             if path in self.file_sizes and local.stat().st_size!=self.file_sizes[path]:
@@ -158,7 +159,8 @@ class FixtureStore:
 
     def masters(self,det,start,duration,tfft):
         for h,z in self.data[det]:
-            if h.gps_sec+tfft/2<=start+duration+tfft and h.gps_sec+h.tbase/2-tfft/2>=start:
+            lo,hi=FFTing.usable_interval(h.gps_sec,h.tbase)
+            if lo+tfft/2<=start+duration+tfft and hi-tfft/2>=start:
                 yield h,z
 
 
@@ -232,7 +234,9 @@ def noise_output_path(out, settings):
     return Path(out)/f"white_noise_seed_{settings.get('noise_seed',0)}" if mode else Path(out)
 
 
-def build_peakmap(store,det,start,duration,tfft,band,*,truth=None,heterodyne=None,science_fraction=1.):
+def build_peakmap(store,det,start,duration,tfft,band,*,truth=None,heterodyne=None,science_fraction=1.,psd_method="standard",
+                  long_psd_duration=4.,long_psd_blocks=8,long_psd_mode="raw",
+                  highpass_stop_hz=None,highpass_pass_hz=None,highpass_kind=None):
     """Method-A peakmap. Include the first SFT beyond the nominal end,
     matching find_start_end_ffts, for the coarse search only. For follow-up
     retain only whole SFTs in the clipped window. Preserve zero FFTs after the first master."""
@@ -246,7 +250,14 @@ def build_peakmap(store,det,start,duration,tfft,band,*,truth=None,heterodyne=Non
         if duration<requested:
             field(f"{det}1 clipped duration",f"{requested:g} -> {duration:g} s")
         fu.validate_heterodyne_window(dict(heterodyne,tstart=start),duration)
+    from .psd_options import psd_options, highpass_master
+    opts=psd_options(psd_method,long_psd_duration,long_psd_blocks,long_psd_mode)
+    for key,value in (("highpass_stop_hz",highpass_stop_hz),("highpass_pass_hz",highpass_pass_hz),("highpass_kind",highpass_kind)):
+        if value is not None and value!=opts[key]:
+            raise ValueError(f"Unexpected conditioning: {key}")
     synthetic=isinstance(store,SyntheticNoiseStore)
+    if psd_method=="long_hp" and (synthetic or tfft not in (.5,1.) or heterodyne is not None or band[0]<60.):
+        raise ValueError("Method D injection comparison requires real master SFDBs and coarse TFFT=0.5 or 1 s and a search band at or above 60 Hz")
     if heterodyne is not None:
         field(f"{det}1 heterodyne window",f"{duration:g} s; FFT {tfft:g} s")
         field("Heterodyne band",f"{band[0]:g} - {band[1]:g} Hz")
@@ -268,7 +279,14 @@ def build_peakmap(store,det,start,duration,tfft,band,*,truth=None,heterodyne=Non
                 log("  Zero master FFT before first usable data -- skipping")
                 continue
             first=False
-            t,f,z,a,p=FFTing.change_FFT_length(z0,h,tfft,*band,psd_method="ar")
+            if psd_method=="long_hp":
+                # Condition the master before the IFFT, short windows AND reference PSD.
+                z_hp=highpass_master(z0,h.tbase)
+                t,f,z,a,p=FFTing.change_fft_length_longpsd(
+                    z_hp,h,tfft,*band,L=long_psd_duration,K=long_psd_blocks,
+                    mode=long_psd_mode,psd_method="ar")
+            else:
+                t,f,z,a,p=FFTing.change_FFT_length(z0,h,tfft,*band,psd_method="ar")
             i,j,*_=FFTing.get_sft_sps_and_f_inds(*band,len(f),1/tfft,1,1)
             freqs=f[i:j]
             norm=np.sqrt(h.tsamplu/(tfft/h.tsamplu))*h.normw
