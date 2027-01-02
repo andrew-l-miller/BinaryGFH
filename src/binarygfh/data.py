@@ -8,6 +8,7 @@ from scipy.io import savemat
 from .storage import loadmat,backend,file_exists,materialize,list_files
 from pyhough import FFTing, pm, time_conversions as tc, pbh_followup as fu
 from pyhough.pbh_injections import MatlabPBHInjection
+from .strain_injection import StrainInjection
 
 
 class NoUsableData(RuntimeError):
@@ -270,6 +271,7 @@ def build_peakmap(store,det,start,duration,tfft,band,*,truth=None,heterodyne=Non
         rows=[]
         seen=set()
         first=True
+        strain_signal=None
         end=start+duration
         for master_ind,(h,z0) in enumerate(store.masters(det,start,duration,tfft),1):
             log(f"  Master FFT {master_ind}: resizing to TFFT={tfft:g} s")
@@ -279,6 +281,13 @@ def build_peakmap(store,det,start,duration,tfft,band,*,truth=None,heterodyne=Non
                 log("  Zero master FFT before first usable data -- skipping")
                 continue
             first=False
+            # Optional: the signal is in the data before the PSD is estimated.
+            in_strain=truth is not None and getattr(store,"inject_before_psd",False)
+            if in_strain:
+                if strain_signal is None:
+                    strain_signal=StrainInjection(truth,start,duration+2*tfft,band,h.tsamplu,det)
+                    log("  Injecting into the strain, before the PSD estimate")
+                z0=strain_signal.add_to_master(z0,h,tfft)
             if psd_method=="long_hp":
                 # Condition the master before the IFFT, short windows AND reference PSD.
                 z_hp=highpass_master(z0,h.tbase)
@@ -290,7 +299,7 @@ def build_peakmap(store,det,start,duration,tfft,band,*,truth=None,heterodyne=Non
             i,j,*_=FFTing.get_sft_sps_and_f_inds(*band,len(f),1/tfft,1,1)
             freqs=f[i:j]
             norm=np.sqrt(h.tsamplu/(tfft/h.tsamplu))*h.normw
-            injector=None if truth is None else MatlabPBHInjection(
+            injector=None if truth is None or in_strain else MatlabPBHInjection(
                 truth,start,freqs,band,h.tsamplu,det)
             for k,gps in enumerate(t):
                 if gps<start or gps in seen:

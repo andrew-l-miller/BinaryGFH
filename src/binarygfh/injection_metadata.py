@@ -43,6 +43,9 @@ def batch_metadata(config,sources,store,dmin,dmax,CR_thr,coin_dist,uncert_flag,*
                 CR_thr=float(CR_thr),coin_dist=float(coin_dist),uncert_flag=bool(uncert_flag),
                 noise="white" if isinstance(store,SyntheticNoiseStore) else "real",
                 homogeneous=homogeneous,followup_science_weights=bool(science_weights))
+    # Only recorded when used, so names of existing campaigns do not change.
+    if getattr(store,"inject_before_psd",False):
+        meta["inject_before_psd"]=True
     if isinstance(store,SyntheticNoiseStore):
         meta.update(noise_seed=store.seed, noise_amp=store.ampnoise,
                     noise_sample_rate=store.sample_rate,noise_normw=store.normw)

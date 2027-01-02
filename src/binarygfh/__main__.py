@@ -38,6 +38,7 @@ def main():
     p.add_argument("--paired",action="store_true")
     p.add_argument("--paired-seed",type=int)
     p.add_argument("--starts",type=float,nargs="+")
+    p.add_argument("--inject-before-psd",action="store_true",help="Add injections to the strain before the PSD estimate")
     p.add_argument("--no-uncertainty",action="store_true")
     p.add_argument("--allow-empty-coinc",action="store_true",help="Only after completed coincidence jobs")
     a=p.parse_args()
@@ -59,6 +60,9 @@ def run_stage(a,s,p):
         store=(SyntheticNoiseStore.from_settings(s) if s.get("icwhite",0) else
                FixtureStore({d:s["masters"][d] for d in detectors},s["science_dir"],cfg.run) if "masters" in s
                else SFDBStore({d:s["sfdb_dirs"][d] for d in detectors},s["science_dir"],cfg.run,indices=s.get("sfdb_indices")))
+    if a.stage=="inject" and (a.inject_before_psd or s.get("inject_before_psd",False)):
+        if s.get("icwhite",0): p.error("--inject-before-psd requires real data")
+        store.inject_before_psd=True
     if a.stage=="coarse":
         run_coarse_batch(cfg,s,store,a.det,start=a.start,tobs=a.tobs,
                          domain=a.sampling_domain,batch_ind=a.batch,nbatches=a.nbatches,
