@@ -208,6 +208,14 @@ python -m binarygfh.analyze_pbh_injection_V_fu PATH_TO_INJ_DIRECTORY --expected-
 
 Replace `PATH_TO_INJ_DIRECTORY` with the campaign-specific `inj/` directory printed or created by your run; the injection output can have additional configuration-specific subdirectories. Do not combine different masses, sampling shells, waveform choices or detector-data conditions indiscriminately. See [production injection campaigns](docs/production.md#production-injection-campaigns).
 
+## Run distributed searches on the IGWN HTCondor pool
+
+Use [the distributed Condor guide](condor/distributed.md) to generate jobs,
+run coarse searches, follow up sources and perform injection campaigns on
+remote workers with mounted SFDB storage and optional site allow/exclude lists. It snapshots the installed code
+and science masks, checks queued jobs, supports site filters, and validates
+and collects returned products. The existing CNAF backend is unchanged.
+
 ## 5. Call the production functions from Python
 
 For learning and debugging, use the stage CLI above first: it wires together configuration, data stores, scheduling and output paths. The importable production functions are:

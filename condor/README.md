@@ -1,5 +1,8 @@
 # CNAF job preparation
 
+For the international IGWN pool with worker-mounted SFDBs, see the
+[distributed HTCondor guide](distributed.md). The CNAF workflow below is unchanged.
+
 The CNAF backend is optional. Use a Python environment accessible on the worker,
 or pass a relocatable Linux conda-pack environment. Do not pack a macOS
 environment. The wrapper transfers a snapshot of the renamed binarygfh package.

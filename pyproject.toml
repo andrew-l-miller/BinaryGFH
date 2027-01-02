@@ -22,6 +22,7 @@ test = ["pytest>=7"]
 [project.scripts]
 binarygfh = "binarygfh.__main__:main"
 binarygfh-cnaf = "binarygfh.cnaf_jobs:main"
+binarygfh-condor = "binarygfh.distributed_jobs:main"
 binarygfh-pilot = "binarygfh.cnaf_pilot:main"
 binarygfh-sfdb-index = "binarygfh.sfdb_index:main"
 binarygfh-compare = "binarygfh.compare_production:main"
